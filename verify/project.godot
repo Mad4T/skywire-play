@@ -1,0 +1,6 @@
+; Headless score verifier for Skywire online ranks.
+config_version=5
+
+[application]
+config/name="SkywireVerify"
+config/features=PackedStringArray("4.4")

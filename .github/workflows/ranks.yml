@@ -1,0 +1,50 @@
+name: Verify ranks
+# Pulls new runs from the ntfy inbox, replays them in headless Godot,
+# and publishes verified boards + ghosts to the `data` branch.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ranks
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: verify
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data
+      - name: Cache Godot
+        id: godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-4.4.1-stable-linux
+      - name: Download Godot
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -sSLfo g.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q g.zip && rm g.zip && mv Godot_v4.4.1-stable_linux.x86_64 godot
+      - name: Verify new runs
+        run: python3 verify/collect.py data ~/godot/godot
+      - name: Publish
+        working-directory: data
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git config user.name "skywire-ranks"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Update ranks"
+          git push -q
